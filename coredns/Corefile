@@ -1,0 +1,13 @@
+# Authoritative zone for VPN-only names + forward everything else.
+vpn.lan:53 {
+    log
+    errors
+    file /etc/coredns/zones/vpn.lan.db vpn.lan
+}
+
+.:53 {
+    log
+    errors
+    forward . 1.1.1.1 8.8.8.8
+    cache 300
+}

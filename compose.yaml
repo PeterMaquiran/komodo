@@ -1,0 +1,246 @@
+name: tvone-platform
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${GITEA_DB_NAME}
+      POSTGRES_USER: ${GITEA_DB_USER}
+      POSTGRES_PASSWORD: ${GITEA_DB_PASSWORD}
+    volumes:
+      - gitea_postgres:/var/lib/postgresql/data
+    networks:
+      net1:
+        ipv4_address: 172.29.200.10
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  gitea:
+    image: docker.gitea.com/gitea:1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: 172.29.200.10:5432
+      GITEA__database__NAME: ${GITEA_DB_NAME}
+      GITEA__database__USER: ${GITEA_DB_USER}
+      GITEA__database__PASSWD: ${GITEA_DB_PASSWORD}
+      GITEA__server__DOMAIN: ${GITEA_DOMAIN}
+      GITEA__server__ROOT_URL: ${GITEA_ROOT_URL}
+      GITEA__server__PROTOCOL: http
+      GITEA__server__HTTP_PORT: "3000"
+      GITEA__server__SSH_DOMAIN: ${GITEA_DOMAIN}
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT}
+      GITEA__server__LFS_START_SERVER: "true"
+      GITEA__service__DISABLE_REGISTRATION: "false"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__security__INSTALL_LOCK: "true"
+    volumes:
+      - gitea_data:/data
+    ports:
+      - "${GITEA_HTTP_PORT:-3000}:3000"
+      - "${GITEA_SSH_PORT}:22"
+    networks:
+      net1:
+        ipv4_address: 172.29.200.11
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/healthz >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  drone:
+    image: drone/drone:2
+    restart: unless-stopped
+    profiles: ["ci"]
+    depends_on:
+      gitea:
+        condition: service_healthy
+    environment:
+      DRONE_GITEA_SERVER: ${GITEA_INTERNAL_URL:-http://172.29.200.11:3000}
+      DRONE_GITEA_CLIENT_ID: ${DRONE_GITEA_CLIENT_ID}
+      DRONE_GITEA_CLIENT_SECRET: ${DRONE_GITEA_CLIENT_SECRET}
+      DRONE_RPC_SECRET: ${DRONE_RPC_SECRET}
+      DRONE_SERVER_HOST: ${DRONE_DOMAIN}
+      DRONE_SERVER_PROTO: ${DRONE_SERVER_PROTO:-https}
+      DRONE_DATABASE_DRIVER: sqlite3
+      DRONE_DATABASE_DATASOURCE: /data/database.sqlite
+      DRONE_USER_CREATE: ""
+    volumes:
+      - drone_data:/data
+    networks:
+      net1:
+        ipv4_address: 172.29.200.12
+    ports:
+      - "${DRONE_HTTP_PORT:-8080}:80"
+
+  drone-runner:
+    image: drone/drone-runner-docker:1
+    restart: unless-stopped
+    profiles: ["ci"]
+    depends_on:
+      - drone
+    environment:
+      DRONE_RPC_PROTO: http
+      DRONE_RPC_HOST: 172.29.200.12:80
+      DRONE_RPC_SECRET: ${DRONE_RPC_SECRET}
+      DRONE_RUNNER_CAPACITY: "1"
+      DRONE_RUNNER_NAME: tvone-docker-runner
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      net1:
+        ipv4_address: 172.29.200.13
+
+  registry:
+    image: registry:3
+    restart: unless-stopped
+    environment:
+      REGISTRY_HTTP_ADDR: 0.0.0.0:5000
+      REGISTRY_HTTP_SECRET: ${REGISTRY_HTTP_SECRET}
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      REGISTRY_AUTH: htpasswd
+      REGISTRY_AUTH_HTPASSWD_REALM: TVOne Private Registry
+      REGISTRY_AUTH_HTPASSWD_PATH: /auth/htpasswd
+    volumes:
+      - registry_data:/var/lib/registry
+      - ./registry/auth:/auth:ro
+    networks:
+      net1:
+        ipv4_address: 172.29.200.14
+    ports:
+      - "${REGISTRY_HTTP_PORT:-5000}:5000"
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    command: ["--quiet", "--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${KOMODO_DATABASE_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${KOMODO_DATABASE_PASSWORD}
+    volumes:
+      - komodo_mongo_data:/data/db
+      - komodo_mongo_config:/data/configdb
+    networks:
+      net1:
+        ipv4_address: 172.29.200.15
+
+  komodo-core:
+    image: ghcr.io/moghtech/komodo-core:2
+    init: true
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    env_file:
+      - .env
+    environment:
+      KOMODO_DATABASE_ADDRESS: 172.29.200.15:27017
+    volumes:
+      - komodo_keys:/config/keys
+      - komodo_backups:/backups
+    networks:
+      net1:
+        ipv4_address: 172.29.200.16
+    ports:
+      - "${KOMODO_HTTP_PORT:-9120}:9120"
+
+  komodo-periphery:
+    image: ghcr.io/moghtech/komodo-periphery:2
+    init: true
+    restart: unless-stopped
+    depends_on:
+      - komodo-core
+    env_file:
+      - .env
+    volumes:
+      - komodo_keys:/config/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /proc:/proc
+      - ./komodo:/etc/komodo
+    networks:
+      net1:
+        ipv4_address: 172.29.200.17
+    expose:
+      - "8120"
+
+  wireguard-lab:
+    image: lscr.io/linuxserver/wireguard:latest
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Berlin}
+      SERVERURL: ${SERVERURL:-auto}
+      SERVERPORT: ${SERVERPORT:-51820}
+      # Pre-built config in ./wireguard-server/config (see test/payload to regenerate keys)
+      PEERS: ""
+    volumes:
+      - ./vpn/config:/config
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "${SERVERPORT:-51820}:51820/udp"
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    networks:
+      net1:
+        ipv4_address: 172.29.200.2
+    restart: unless-stopped
+
+  # Runs in the WireGuard network namespace so VPN clients use 10.13.13.1 as DNS.
+  dns-lab:
+    image: coredns/coredns:1.11.1
+    network_mode: "service:wireguard-lab"
+    depends_on:
+      - wireguard-lab
+    volumes:
+      - ./coredns:/etc/coredns:ro
+    command: ["-conf", "/etc/coredns/Corefile"]
+    restart: unless-stopped
+
+
+  nginx-lab:
+    image: nginx:alpine
+    # Invoke via sh: Docker Desktop bind-mounts drop the executable bit.
+    entrypoint: ["/bin/sh", "-c", "sh /docker-entrypoint.d/10-generate-ssl.sh && exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
+    environment:
+      SSL_DOMAIN: "vpn.lan"
+      SSL_DAYS: "365"
+      # Optional: comma-separated extra SANs (e.g., "DNS:v1.api.vpn.lan,DNS:admin.local")
+      SSL_EXTRA_SANS: ""
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/docker-entrypoint.sh:/docker-entrypoint.d/10-generate-ssl.sh:ro
+    restart: unless-stopped
+    networks:
+      net1:
+        ipv4_address: 172.29.200.33
+
+volumes:
+  gitea_postgres:
+  gitea_data:
+  drone_data:
+  registry_data:
+  komodo_mongo_data:
+  komodo_mongo_config:
+  komodo_keys:
+  komodo_backups:
+
+
+networks:
+  net1:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.200.0/24

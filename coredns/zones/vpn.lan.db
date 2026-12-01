@@ -1,0 +1,19 @@
+$ORIGIN vpn.lan.
+$TTL 3600
+
+@       IN SOA  ns.vpn.lan. admin.vpn.lan. (
+                2025120101 ; serial
+                7200       ; refresh
+                3600       ; retry
+                1209600    ; expire
+                3600       ; minimum
+                )
+
+        IN NS   ns.vpn.lan.
+
+ns      IN A    10.13.13.1
+
+whoami  IN A    172.29.200.10
+api     IN A    172.29.200.10
+code    IN A    172.29.200.33
+komodo  IN A    172.29.200.16

@@ -1,0 +1,16 @@
+kind: pipeline
+type: docker
+name: build-and-push
+
+steps:
+  - name: build
+    image: plugins/docker
+    settings:
+      registry: registry.tvone.ao
+      repo: registry.tvone.ao/example/my-app
+      tags:
+        - ${DRONE_COMMIT_SHA}
+      username:
+        from_secret: registry_username
+      password:
+        from_secret: registry_password
