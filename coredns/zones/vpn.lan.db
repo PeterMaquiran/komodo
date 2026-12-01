@@ -16,4 +16,4 @@ ns      IN A    10.13.13.1
 whoami  IN A    172.29.200.10
 api     IN A    172.29.200.10
 code    IN A    172.29.200.33
-komodo  IN A    172.29.200.16
+komodo  IN A    172.29.200.33
