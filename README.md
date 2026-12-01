@@ -8,10 +8,10 @@ Komodo Periphery, and (after one OAuth setup step) Drone CI with its Docker runn
 - Your existing Nginx reverse proxy is already running and attached to Docker network `web-network`.
 - Nginx terminates HTTPS and proxies to the service names below on `web-network`.
 - DNS records point to your server:
-  - `code.tvone.ao`
-  - `cicd.tvone.ao`
-  - `registry.tvone.ao`
-  - `komodo.tvone.ao`
+  - `code.vpn.lan`
+  - `cicd.vpn.lan`
+  - `registry.vpn.lan`
+  - `komodo.vpn.lan`
 - Gitea SSH is published on host port `2222`.
 
 If your external network has a different name, edit the `web` network at the bottom of `compose.yaml`.
@@ -54,10 +54,10 @@ that proxy to these upstreams:
 
 | Public hostname | Upstream |
 |---|---|
-| `code.tvone.ao` | `http://gitea:3000` |
-| `cicd.tvone.ao` | `http://drone:80` |
-| `registry.tvone.ao` | `http://registry:5000` |
-| `komodo.tvone.ao` | `http://komodo-core:9120` |
+| `code.vpn.lan` | `http://gitea:3000` |
+| `cicd.vpn.lan` | `http://drone:80` |
+| `registry.vpn.lan` | `http://registry:5000` |
+| `komodo.vpn.lan` | `http://komodo-core:9120` |
 
 Important proxy settings:
 
@@ -115,10 +115,10 @@ locations into one server block; each hostname needs its own `server_name`.
 
 ## 3. First Gitea login and Drone OAuth
 
-1. Open Gitea at your public URL (for example `https://code.tvone.ao`, or `GITEA_ROOT_URL` for local dev).
+1. Open Gitea at your public URL (for example `https://code.vpn.lan`, or `GITEA_ROOT_URL` for local dev).
 2. Create your first Gitea user (see **Initial administrator accounts** above). The first user becomes the site administrator.
 3. In Gitea, create an OAuth2 application for Drone.
-4. Set the redirect URI exactly to `https://cicd.tvone.ao/login`.
+4. Set the redirect URI exactly to `https://cicd.vpn.lan/login`.
 5. Copy its Client ID and Client Secret into `.env`:
    - `DRONE_GITEA_CLIENT_ID`
    - `DRONE_GITEA_CLIENT_SECRET`
@@ -128,7 +128,7 @@ locations into one server block; each hostname needs its own `server_name`.
 docker compose --profile ci up -d
 ```
 
-7. Open `https://cicd.tvone.ao` and authorize with Gitea.
+7. Open `https://cicd.vpn.lan` and authorize with Gitea.
 
 Drone is in a Compose profile intentionally, so it does not start with placeholder OAuth
 credentials.
@@ -143,12 +143,12 @@ The generated credentials are in `.env`:
 - Username: `REGISTRY_USER`
 - Password: `REGISTRY_PASSWORD`
 
-Docker clients must trust the TLS certificate served by Nginx for `registry.tvone.ao`.
+Docker clients must trust the TLS certificate served by Nginx for `registry.vpn.lan`.
 
 ```bash
-docker login registry.tvone.ao
-docker tag my-image:latest registry.tvone.ao/my-project/my-image:1.0.0
-docker push registry.tvone.ao/my-project/my-image:1.0.0
+docker login registry.vpn.lan
+docker tag my-image:latest registry.vpn.lan/my-project/my-image:1.0.0
+docker push registry.vpn.lan/my-project/my-image:1.0.0
 ```
 
 For production, use separate least-privilege registry accounts for CI and humans.
@@ -156,7 +156,7 @@ The generated account is a bootstrap account.
 
 ## 5. Komodo
 
-Open Komodo at your public URL (for example `https://komodo.tvone.ao`, or `KOMODO_HOST` for local dev) and log in with `KOMODO_INIT_ADMIN_USERNAME` / `KOMODO_INIT_ADMIN_PASSWORD` from `.env` (see **Initial administrator accounts**). The local Periphery agent is included and has access to the local Docker daemon through `/var/run/docker.sock`.
+Open Komodo at your public URL (for example `https://komodo.vpn.lan`, or `KOMODO_HOST` for local dev) and log in with `KOMODO_INIT_ADMIN_USERNAME` / `KOMODO_INIT_ADMIN_PASSWORD` from `.env` (see **Initial administrator accounts**). The local Periphery agent is included and has access to the local Docker daemon through `/var/run/docker.sock`.
 
 The Periphery terminal and container-terminal features are disabled in this starter
 configuration. Re-enable them only if you deliberately want that remote access.
