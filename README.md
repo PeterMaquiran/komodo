@@ -204,3 +204,4 @@ volumes and lose Gitea, registry, Drone and Komodo data.
 - Pin image versions to tested patch releases before treating this as a production baseline.
 # komodo
 # komodo
+# komodo
