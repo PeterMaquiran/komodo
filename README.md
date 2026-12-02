@@ -205,3 +205,13 @@ volumes and lose Gitea, registry, Drone and Komodo data.
 # komodo
 # komodo
 # komodo
+
+
+export KOMODO_WEBHOOK_SECRET="123123"                                          
+PAYLOAD='{"ref":"refs/heads/main"}'
+SIG="sha256=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$KOMODO_WEBHOOK_SECRET" -hex | awk '{print $2}')"
+
+curl -ki -X POST "https://komodo.vpn.lan/listener/github/repo/6b0f45adff72e13e8e1d834f/pull" \
+  -H "Content-Type: application/json" \
+  -H "X-Hub-Signature-256: $SIG" \
+  -d "$PAYLOAD"

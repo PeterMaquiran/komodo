@@ -152,6 +152,8 @@ services:
         ipv4_address: 172.29.200.16
     ports:
       - "${KOMODO_HTTP_PORT:-9120}:9120"
+    extra_hosts:
+      - "code.vpn.lan:172.29.200.33"
 
   komodo-periphery:
     image: ghcr.io/moghtech/komodo-periphery:2
@@ -166,6 +168,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /proc:/proc
       - ./komodo:/etc/komodo
+      - ./nginx/ssl/local.crt:/usr/local/share/ca-certificates/vpn-ca.crt:ro
+    extra_hosts:
+      - "code.vpn.lan:172.29.200.33"
     networks:
       net1:
         ipv4_address: 172.29.200.17
