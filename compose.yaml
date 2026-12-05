@@ -213,6 +213,17 @@ services:
     command: ["-conf", "/etc/coredns/Corefile"]
     restart: unless-stopped
 
+  # docker-dns:
+  #   image: coredns/coredns:1.11.3
+  #   container_name: docker-dns
+  #   command: ["-conf", "/etc/coredns/Corefile"]
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./dns/coredns/Corefile:/etc/coredns/Corefile:ro
+  #   networks:
+  #     net1:
+  #       ipv4_address: 172.29.200.53
+
 
   nginx-lab:
     image: nginx:alpine

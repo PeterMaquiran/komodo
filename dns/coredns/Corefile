@@ -1,0 +1,14 @@
+# docker-dns. Forwards to Docker DNS, then public resolvers.
+# WireGuard clients do not use this server. No static names.
+.:53 {
+    cache 30
+    errors
+    log
+    health 127.0.0.1:8080
+    reload
+
+    forward . 127.0.0.11 1.1.1.1 8.8.8.8 {
+        max_concurrent 1000
+        policy sequential
+    }
+}
