@@ -58,6 +58,7 @@ services:
       retries: 10
       start_period: 40s
 
+  # CI profile: run on a Linux amd64 host (VPS), not on Apple Silicon Macs (see README).
   drone:
     image: drone/drone:2
     restart: unless-stopped
@@ -69,6 +70,8 @@ services:
       DRONE_GITEA_SERVER: ${GITEA_INTERNAL_URL:-http://172.29.200.11:3000}
       DRONE_GITEA_CLIENT_ID: ${DRONE_GITEA_CLIENT_ID}
       DRONE_GITEA_CLIENT_SECRET: ${DRONE_GITEA_CLIENT_SECRET}
+      # Required for private Gitea repos (clone uses internal URL without prompting).
+      DRONE_GIT_ALWAYS_AUTH: ${DRONE_GIT_ALWAYS_AUTH:-true}
       DRONE_RPC_SECRET: ${DRONE_RPC_SECRET}
       DRONE_SERVER_HOST: ${DRONE_DOMAIN}
       DRONE_SERVER_PROTO: ${DRONE_SERVER_PROTO:-https}

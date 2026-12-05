@@ -122,7 +122,7 @@ locations into one server block; each hostname needs its own `server_name`.
 5. Copy its Client ID and Client Secret into `.env`:
    - `DRONE_GITEA_CLIENT_ID`
    - `DRONE_GITEA_CLIENT_SECRET`
-6. Start Drone and its runner:
+6. Start Drone and its runner **on your Linux server** (see **Where to run Drone** below):
 
 ```bash
 docker compose --profile ci up -d
@@ -132,6 +132,29 @@ docker compose --profile ci up -d
 
 Drone is in a Compose profile intentionally, so it does not start with placeholder OAuth
 credentials.
+
+### Where to run Drone
+
+Run Gitea, Registry, and Komodo locally or on the VPN host as you prefer, but treat
+**Drone + `drone-runner` as production CI** on a **Linux amd64** machine (your VPS or a
+dedicated VM), not on an Apple Silicon Mac.
+
+On a Mac, `docker compose up -d` (without `--profile ci`) is enough for daily dev. Skip
+`--profile ci` locally to avoid arm64/amd64 mismatches, missing compose images, and a
+Docker socket runner on your laptop.
+
+On the **CI host**:
+
+- Use `DRONE_DOMAIN` / `GITEA_ROOT_URL` / OAuth redirect URLs that match **`*.vpn.lan`** (or your real public URLs), not `localhost`.
+- Gitea webhook for each repo: `http://<drone-container-ip>/hook` on the Docker network (for example `http://172.29.200.12/hook` on this stack's `net1`).
+- Set `DRONE_GIT_ALWAYS_AUTH=true` if repositories are private.
+- Pipeline `.drone.yml` files assume **linux/amd64** (default); no `platform: arm64` block.
+
+To turn off CI on a machine that should not run builds:
+
+```bash
+docker compose --profile ci stop drone drone-runner
+```
 
 After creating your Gitea administrator, disable open registration in Gitea's
 `app.ini` or through its configuration settings.
